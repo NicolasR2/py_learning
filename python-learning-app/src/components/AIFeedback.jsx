@@ -3,9 +3,8 @@ import React, { useState } from "react";
 const AI_AGENT_URL = "http://localhost:8001";
 
 /**
- * Panel de feedback del agente IA.
- * Aparece cuando el estudiante tiene un error de código.
- * Permite analizar el error y generar un ejercicio personalizado.
+ * Panel de feedback del agente IA — rama local-model.
+ * No requiere API key. Llama directamente al agente Ollama local.
  */
 export default function AIFeedback({
   userId,
@@ -20,21 +19,8 @@ export default function AIFeedback({
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [generatingExercise, setGeneratingExercise] = useState(false);
-  const [noConfig, setNoConfig] = useState(false);
-
-  const getAIConfig = () => {
-    const provider = localStorage.getItem("ai_provider");
-    const apiKey = localStorage.getItem("ai_api_key");
-    return { provider, apiKey };
-  };
 
   const analyzeError = async () => {
-    const { provider, apiKey } = getAIConfig();
-    if (!provider || !apiKey) {
-      setNoConfig(true);
-      return;
-    }
-    setNoConfig(false);
     setLoading(true);
     setFeedback(null);
 
@@ -43,8 +29,6 @@ export default function AIFeedback({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider,
-          api_key: apiKey,
           user_id: userId,
           course_id: courseId,
           code,
@@ -60,27 +44,23 @@ export default function AIFeedback({
         return;
       }
 
-      const data = await resp.json();
-      setFeedback(data);
-    } catch (e) {
-      setFeedback({ error: "No se pudo conectar con el agente IA. ¿Está corriendo en el puerto 8001?" });
+      setFeedback(await resp.json());
+    } catch {
+      setFeedback({
+        error: "No se pudo conectar con el agente IA local. ¿Está corriendo Ollama y el agente en el puerto 8001?",
+      });
     } finally {
       setLoading(false);
     }
   };
 
   const generateExercise = async () => {
-    const { provider, apiKey } = getAIConfig();
-    if (!provider || !apiKey) return;
-
     setGeneratingExercise(true);
     try {
       const resp = await fetch(`${AI_AGENT_URL}/api/ai/generate-exercise`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider,
-          api_key: apiKey,
           user_id: userId,
           course_id: courseId,
           topic: feedback?.corrected_concept || submodule,
@@ -90,8 +70,7 @@ export default function AIFeedback({
       });
 
       if (resp.ok) {
-        const exercise = await resp.json();
-        onExerciseGenerated?.(exercise);
+        onExerciseGenerated?.(await resp.json());
       }
     } catch (e) {
       console.error("Error generando ejercicio:", e);
@@ -99,19 +78,6 @@ export default function AIFeedback({
       setGeneratingExercise(false);
     }
   };
-
-  if (noConfig) {
-    return (
-      <div className="mt-3 p-3 bg-amber-50 border border-amber-300 rounded-lg text-sm">
-        <p className="text-amber-700 font-semibold">
-          ⚙️ Configura tu clave API para usar el agente IA
-        </p>
-        <p className="text-amber-600 text-xs mt-1">
-          Haz clic en el botón "⚙️ IA" arriba para configurar tu proveedor y API key.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div className="mt-3">
@@ -122,13 +88,17 @@ export default function AIFeedback({
           className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-purple-700 disabled:opacity-50 transition-all"
         >
           {loading ? (
-            <>
-              <span className="animate-spin">⟳</span> Analizando...
-            </>
+            <><span className="animate-spin inline-block">⟳</span> Analizando con IA local...</>
           ) : (
-            "🤖 Analizar error con IA"
+            "🤖 Analizar error (modelo local)"
           )}
         </button>
+      )}
+
+      {loading && (
+        <p className="text-xs text-gray-400 mt-1">
+          Los modelos locales pueden tardar unos segundos...
+        </p>
       )}
 
       {feedback?.error && (
@@ -140,7 +110,7 @@ export default function AIFeedback({
       {feedback && !feedback.error && (
         <div className="mt-2 p-4 bg-purple-50 border border-purple-200 rounded-xl space-y-3">
           <h4 className="font-bold text-purple-800 text-base flex items-center gap-2">
-            🤖 Análisis del Agente IA
+            🤖 Análisis del Modelo Local
           </h4>
 
           <div className="bg-white rounded-lg p-3 border border-purple-100">
@@ -152,7 +122,7 @@ export default function AIFeedback({
 
           <div className="bg-white rounded-lg p-3 border border-purple-100">
             <p className="text-xs font-bold text-orange-600 uppercase tracking-wide mb-1">
-              🔍 Tipo de error: {feedback.error_type}
+              🔍 Tipo: {feedback.error_type}
             </p>
             <p className="text-gray-700 text-sm">{feedback.explanation}</p>
           </div>
@@ -185,9 +155,9 @@ export default function AIFeedback({
               className="flex items-center gap-1 text-xs px-3 py-1 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
             >
               {generatingExercise ? (
-                <><span className="animate-spin">⟳</span> Generando...</>
+                <><span className="animate-spin inline-block">⟳</span> Generando...</>
               ) : (
-                "✨ Generar ejercicio personalizado"
+                "✨ Generar ejercicio"
               )}
             </button>
           </div>

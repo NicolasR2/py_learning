@@ -1,137 +1,122 @@
 import React, { useState, useEffect } from "react";
 
-const PROVIDERS = [
-  {
-    id: "anthropic",
-    name: "Anthropic (Claude)",
-    placeholder: "sk-ant-...",
-    url: "https://console.anthropic.com/",
-    model: "claude-sonnet-4-6",
-  },
-  {
-    id: "openai",
-    name: "OpenAI (GPT-4o)",
-    placeholder: "sk-...",
-    url: "https://platform.openai.com/api-keys",
-    model: "gpt-4o",
-  },
-  {
-    id: "google",
-    name: "Google (Gemini)",
-    placeholder: "AIza...",
-    url: "https://aistudio.google.com/app/apikey",
-    model: "gemini-2.0-flash",
-  },
-];
+const AI_AGENT_URL = "http://localhost:8001";
 
+/**
+ * Panel de estado del modelo local (rama local-model).
+ * No requiere API key — usa Ollama corriendo localmente.
+ */
 export default function AISettings({ onClose }) {
-  const [provider, setProvider] = useState(
-    () => localStorage.getItem("ai_provider") || "anthropic"
-  );
-  const [apiKey, setApiKey] = useState(
-    () => localStorage.getItem("ai_api_key") || ""
-  );
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const current = PROVIDERS.find((p) => p.id === provider);
-
-  const handleSave = () => {
-    localStorage.setItem("ai_provider", provider);
-    localStorage.setItem("ai_api_key", apiKey);
-    setSaved(true);
-    setTimeout(() => {
-      setSaved(false);
-      onClose?.();
-    }, 1000);
+  const checkHealth = async () => {
+    setLoading(true);
+    try {
+      const resp = await fetch(`${AI_AGENT_URL}/health`);
+      const data = await resp.json();
+      setStatus(data);
+    } catch {
+      setStatus({ status: "error", ollama: "unreachable" });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleClear = () => {
-    localStorage.removeItem("ai_provider");
-    localStorage.removeItem("ai_api_key");
-    setApiKey("");
-  };
+  useEffect(() => { checkHealth(); }, []);
+
+  const statusColor =
+    status?.status === "ok" && status?.model_available
+      ? "green"
+      : status?.ollama === "connected"
+      ? "yellow"
+      : "red";
+
+  const colorClasses = {
+    green: { badge: "bg-green-100 text-green-700", dot: "bg-green-500" },
+    yellow: { badge: "bg-yellow-100 text-yellow-700", dot: "bg-yellow-500" },
+    red: { badge: "bg-red-100 text-red-700", dot: "bg-red-500" },
+  }[statusColor];
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold text-gray-800">Configuración del Agente IA</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-          >
-            ×
-          </button>
+          <h2 className="text-xl font-bold text-gray-800">Estado del Modelo Local</h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl">×</button>
         </div>
 
-        <p className="text-sm text-gray-500 mb-4">
-          La clave API se guarda solo en tu navegador (localStorage). Nunca se envía a nuestros servidores.
-        </p>
-
-        <div className="mb-4">
-          <label className="block text-sm font-semibold text-gray-700 mb-1">
-            Proveedor de IA
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {PROVIDERS.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setProvider(p.id)}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold border-2 transition-all ${
-                  provider === p.id
-                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                    : "border-gray-200 text-gray-600 hover:border-gray-300"
-                }`}
-              >
-                {p.name}
-              </button>
-            ))}
-          </div>
+        <div className={`flex items-center gap-2 px-3 py-2 rounded-lg mb-4 ${colorClasses.badge}`}>
+          <span className={`w-2.5 h-2.5 rounded-full ${colorClasses.dot}`} />
+          <span className="font-semibold text-sm">
+            {statusColor === "green" && "Modelo listo"}
+            {statusColor === "yellow" && "Ollama conectado — modelo no descargado"}
+            {statusColor === "red" && "Ollama no disponible"}
+          </span>
         </div>
 
-        <div className="mb-2">
-          <label className="block text-sm font-semibold text-gray-700 mb-1">
-            API Key — {current?.name}
-          </label>
-          <input
-            type="password"
-            className="w-full border rounded-lg px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-            placeholder={current?.placeholder}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-          />
-          <p className="text-xs text-gray-400 mt-1">
-            Obtén tu clave en{" "}
-            <a
-              href={current?.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-blue-500 underline"
-            >
-              {current?.url}
-            </a>
-          </p>
-        </div>
+        {loading ? (
+          <p className="text-gray-500 text-sm text-center py-4">Verificando...</p>
+        ) : (
+          <div className="space-y-3 text-sm">
+            <div className="bg-gray-50 rounded-lg p-3">
+              <p className="text-gray-500 text-xs uppercase tracking-wide mb-1">Modelo activo</p>
+              <p className="font-mono font-semibold text-gray-800">
+                {status?.model || "desconocido"}
+              </p>
+            </div>
 
-        {current && (
-          <div className="mb-4 p-2 bg-gray-50 rounded text-xs text-gray-500">
-            Modelo usado: <span className="font-mono font-semibold">{current.model}</span>
+            <div className="bg-gray-50 rounded-lg p-3">
+              <p className="text-gray-500 text-xs uppercase tracking-wide mb-1">Ollama URL</p>
+              <p className="font-mono text-gray-700">http://localhost:11434</p>
+            </div>
+
+            {status?.available_models?.length > 0 && (
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="text-gray-500 text-xs uppercase tracking-wide mb-1">
+                  Modelos disponibles en Ollama
+                </p>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {status.available_models.map((m) => (
+                    <span
+                      key={m}
+                      className={`text-xs px-2 py-0.5 rounded font-mono ${
+                        status.model && m.includes(status.model.split(":")[0])
+                          ? "bg-blue-100 text-blue-700 font-bold"
+                          : "bg-gray-200 text-gray-600"
+                      }`}
+                    >
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {statusColor !== "green" && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-700">
+                <p className="font-semibold mb-1">Para activar el agente IA:</p>
+                <pre className="text-xs bg-amber-100 rounded p-2 overflow-x-auto">
+{`# 1. Instala Ollama desde https://ollama.com
+# 2. Descarga el modelo:
+ollama pull ${status?.model || "gemma3:4b"}
+# 3. Inicia el servicio:
+ollama serve`}
+                </pre>
+              </div>
+            )}
           </div>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex gap-2 mt-4">
           <button
-            onClick={handleSave}
-            disabled={!apiKey.trim()}
-            className="flex-1 bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            onClick={checkHealth}
+            className="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-semibold hover:bg-blue-700"
           >
-            {saved ? "✅ Guardado" : "Guardar configuración"}
+            ↺ Verificar estado
           </button>
-          <button
-            onClick={handleClear}
-            className="px-4 py-2 border rounded-lg text-sm text-gray-500 hover:bg-gray-50"
-          >
-            Limpiar
+          <button onClick={onClose} className="px-4 py-2 border rounded-lg text-sm text-gray-500 hover:bg-gray-50">
+            Cerrar
           </button>
         </div>
       </div>
