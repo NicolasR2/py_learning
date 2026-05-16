@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { BlockMath, InlineMath } from "react-katex";
+import AIFeedback from "./AIFeedback";
+import AISettings from "./AISettings";
 
 // ====== DATOS MOCK DEL CURSO ======
 const CURSO_MOCK = {
@@ -107,6 +109,9 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
   const [resultados, setResultados] = useState({});
   const [progreso, setProgreso] = useState({}); // { submodulo_id: { dificultad: "completado/fallado" } }
   const [cargando, setCargando] = useState(true);
+  const [showAISettings, setShowAISettings] = useState(false);
+  const [erroresIA, setErroresIA] = useState({}); // { ejercicioId: { code, error } }
+  const [ejerciciosGenerados, setEjerciciosGenerados] = useState({}); // { submoduloId: ejercicio }
 
   // Cargar progreso al iniciar
   useEffect(() => {
@@ -263,6 +268,8 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
           ...prev,
           [id]: "correcto_con_codigo",
         }));
+        // Limpiar error IA al corregir
+        setErroresIA((prev) => { const n = {...prev}; delete n[id]; return n; });
 
         setTimeout(() => {
           setProgreso((prev) => ({
@@ -280,6 +287,13 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
           ...prev,
           [id]: `salida:\n${output || "(sin salida)"}`,
         }));
+        // Registrar error para análisis IA
+        if (data.error) {
+          setErroresIA((prev) => ({
+            ...prev,
+            [id]: { code: codigo, error: data.error },
+          }));
+        }
       }
     } catch (e) {
       setResultados((prev) => ({
@@ -311,17 +325,31 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
   /**********************
    * RENDER DE EJERCICIO
    **********************/
-  const renderEjercicio = (ej, dificultad, submoduloId) => {
+  const renderEjercicio = (ej, dificultad, submoduloId, submoduloTitulo) => {
     const id = ej.id;
     const resultado = resultados[id];
+    const errorIA = erroresIA[id];
+    const done = resultado === "correcto" || resultado === "correcto_con_codigo";
 
     return (
       <div key={id} className="p-4 my-4 rounded-xl shadow border bg-white">
         <h3 className="text-lg font-bold text-blue-700">
           [{dificultad.toUpperCase()}] {ej.tipo.toUpperCase()}
+          {ej.id === 9999 && (
+            <span className="ml-2 text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-normal">
+              ✨ Generado por IA
+            </span>
+          )}
         </h3>
 
         <p className="text-gray-700 whitespace-pre-line mb-2">{ej.enunciado}</p>
+
+        {ej.pista && (
+          <details className="mb-2 text-sm text-blue-600 cursor-pointer">
+            <summary className="font-semibold">💡 Ver pista</summary>
+            <p className="mt-1 text-gray-600 pl-2">{ej.pista}</p>
+          </details>
+        )}
 
         <textarea
           className="w-full p-2 rounded border font-mono"
@@ -331,7 +359,7 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
           onChange={(e) =>
             setRespuestas((prev) => ({ ...prev, [id]: e.target.value }))
           }
-          disabled={resultado === "correcto" || resultado === "correcto_con_codigo"}
+          disabled={done}
         />
 
         <div className="flex gap-3 mt-2">
@@ -339,7 +367,7 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
             <button
               onClick={() => ejecutarCodigo(ej, submoduloId, dificultad)}
               className="bg-green-600 text-white px-4 py-1 rounded hover:bg-green-700 disabled:opacity-50"
-              disabled={resultado === "correcto" || resultado === "correcto_con_codigo"}
+              disabled={done}
             >
               Ejecutar código
             </button>
@@ -347,7 +375,7 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
             <button
               onClick={() => verificarRespuesta(ej, submoduloId, dificultad)}
               className="bg-blue-600 text-white px-4 py-1 rounded hover:bg-blue-700 disabled:opacity-50"
-              disabled={resultado === "correcto" || resultado === "correcto_con_codigo"}
+              disabled={done}
             >
               Verificar
             </button>
@@ -385,6 +413,22 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
               )}
           </div>
         )}
+
+        {/* Agente IA — aparece cuando hay un error de código */}
+        {errorIA && !done && (
+          <AIFeedback
+            userId={idEstudiante}
+            courseId={cursoData.curso.id}
+            code={errorIA.code}
+            error={errorIA.error}
+            exerciseContext={ej.enunciado}
+            submodule={submoduloTitulo}
+            difficulty={dificultad}
+            onExerciseGenerated={(nuevoEj) =>
+              setEjerciciosGenerados((prev) => ({ ...prev, [submoduloId]: nuevoEj }))
+            }
+          />
+        )}
       </div>
     );
   };
@@ -402,9 +446,20 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
    **********************/
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <h1 className="text-3xl font-extrabold text-blue-700">
-        {cursoData.curso.titulo}
-      </h1>
+      {showAISettings && <AISettings onClose={() => setShowAISettings(false)} />}
+
+      <div className="flex items-start justify-between mb-2">
+        <h1 className="text-3xl font-extrabold text-blue-700">
+          {cursoData.curso.titulo}
+        </h1>
+        <button
+          onClick={() => setShowAISettings(true)}
+          className="flex items-center gap-1 text-sm px-3 py-1.5 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 font-semibold whitespace-nowrap"
+          title="Configurar agente IA"
+        >
+          ⚙️ IA
+        </button>
+      </div>
 
       <p className="text-gray-700 mb-6">{cursoData.curso.descripcion}</p>
 
@@ -491,7 +546,22 @@ export default function CursoTemplate({ curso, idEstudiante = 1 }) {
                 {dificultadActual ? (
                   <div>
                     {sub.ejercicios[dificultadActual].map((ej) =>
-                      renderEjercicio(ej, dificultadActual, sub.id)
+                      renderEjercicio(ej, dificultadActual, sub.id, sub.titulo)
+                    )}
+
+                    {/* Ejercicio generado por IA para este submódulo */}
+                    {ejerciciosGenerados[sub.id] && (
+                      <div>
+                        <p className="text-sm text-purple-600 font-semibold mt-4 mb-1">
+                          ✨ Ejercicio personalizado generado por el agente IA:
+                        </p>
+                        {renderEjercicio(
+                          ejerciciosGenerados[sub.id],
+                          dificultadActual,
+                          sub.id,
+                          sub.titulo
+                        )}
+                      </div>
                     )}
                   </div>
                 ) : (
