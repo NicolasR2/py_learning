@@ -15,8 +15,9 @@ import "./index.css";
 ReactDOM.createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <Routes>
-      <Route path="/" element={<Login />} />
+      <Route path="/" element={<Home />} />
       <Route path="/home" element={<Home />} />
+      <Route path="/login" element={<Login />} />
       <Route path="/curso/:id" element={<CursoLoader />} />
       <Route path="/docente" element={<DocenteDashboard />} />
       <Route path="/admin" element={<AdminDashboard />} />

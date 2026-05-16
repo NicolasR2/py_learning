@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Bot, MapPin, AlertTriangle, Lightbulb, BookOpen, Sparkles, RotateCw, X } from "lucide-react";
 
 const AI_AGENT_URL = "http://localhost:8001";
 
@@ -102,94 +103,116 @@ export default function AIFeedback({
 
   if (noConfig) {
     return (
-      <div className="mt-3 p-3 bg-amber-50 border border-amber-300 rounded-lg text-sm">
-        <p className="text-amber-700 font-semibold">
-          ⚙️ Configura tu clave API para usar el agente IA
-        </p>
-        <p className="text-amber-600 text-xs mt-1">
-          Haz clic en el botón "⚙️ IA" arriba para configurar tu proveedor y API key.
-        </p>
+      <div className="mt-3 p-4 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 animate-fade-in">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+            <AlertTriangle className="w-4 h-4 text-amber-700" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-amber-900">
+              Configura tu clave API para usar el agente IA
+            </p>
+            <p className="text-xs text-amber-700 mt-1">
+              Haz clic en "Configurar IA" arriba para elegir tu proveedor y pegar tu API key.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-4">
       {!feedback && (
         <button
           onClick={analyzeError}
           disabled={loading}
-          className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-purple-700 disabled:opacity-50 transition-all"
+          className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:from-purple-700 hover:to-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm hover:shadow-md transition-all"
         >
           {loading ? (
             <>
-              <span className="animate-spin">⟳</span> Analizando...
+              <div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              Analizando con IA...
             </>
           ) : (
-            "🤖 Analizar error con IA"
+            <>
+              <Bot size={15} /> Analizar error con IA
+            </>
           )}
         </button>
       )}
 
       {feedback?.error && (
-        <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-          ⚠️ {feedback.error}
+        <div className="mt-2 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-sm text-rose-700">
+          <X size={16} className="flex-shrink-0" /> {feedback.error}
         </div>
       )}
 
       {feedback && !feedback.error && (
-        <div className="mt-2 p-4 bg-purple-50 border border-purple-200 rounded-xl space-y-3">
-          <h4 className="font-bold text-purple-800 text-base flex items-center gap-2">
-            🤖 Análisis del Agente IA
-          </h4>
-
-          <div className="bg-white rounded-lg p-3 border border-purple-100">
-            <p className="text-xs font-bold text-purple-600 uppercase tracking-wide mb-1">
-              📍 Ubicación del error
-            </p>
-            <p className="text-gray-800 font-mono text-sm">{feedback.error_location}</p>
+        <div className="mt-3 rounded-2xl border border-purple-200/60 bg-gradient-to-br from-purple-50 to-indigo-50 overflow-hidden animate-fade-in shadow-sm">
+          {/* Header */}
+          <div className="px-4 py-3 border-b border-purple-200/40 flex items-center gap-2 bg-white/40 backdrop-blur-sm">
+            <div className="w-7 h-7 rounded-lg gradient-primary flex items-center justify-center shadow">
+              <Bot size={15} className="text-white" />
+            </div>
+            <h4 className="font-bold text-slate-800 text-sm">Análisis del Agente IA</h4>
           </div>
 
-          <div className="bg-white rounded-lg p-3 border border-purple-100">
-            <p className="text-xs font-bold text-orange-600 uppercase tracking-wide mb-1">
-              🔍 Tipo de error: {feedback.error_type}
-            </p>
-            <p className="text-gray-700 text-sm">{feedback.explanation}</p>
-          </div>
+          <div className="p-4 space-y-2.5">
+            {[
+              { icon: MapPin, color: "purple", label: "Ubicación", value: feedback.error_location, mono: true },
+              { icon: AlertTriangle, color: "orange", label: `Tipo: ${feedback.error_type || "Error"}`, value: feedback.explanation },
+              { icon: Lightbulb, color: "blue", label: "Pista", value: feedback.hint },
+              { icon: BookOpen, color: "emerald", label: "Concepto a reforzar", value: feedback.corrected_concept },
+            ].map(({ icon: Icon, color, label, value, mono }, i) => {
+              const colors = {
+                purple: "bg-purple-100 text-purple-600 border-purple-100",
+                orange: "bg-orange-100 text-orange-600 border-orange-100",
+                blue: "bg-blue-100 text-blue-600 border-blue-100",
+                emerald: "bg-emerald-100 text-emerald-600 border-emerald-100",
+              };
+              return (
+                <div key={i} className="bg-white rounded-xl p-3 border border-slate-200/60 flex gap-3">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${colors[color]}`}>
+                    <Icon size={14} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
+                      {label}
+                    </p>
+                    <p className={`text-sm text-slate-800 ${mono ? "font-mono" : ""}`}>
+                      {value}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
 
-          <div className="bg-white rounded-lg p-3 border border-purple-100">
-            <p className="text-xs font-bold text-blue-600 uppercase tracking-wide mb-1">
-              💡 Pista
-            </p>
-            <p className="text-gray-700 text-sm">{feedback.hint}</p>
-          </div>
-
-          <div className="bg-white rounded-lg p-3 border border-purple-100">
-            <p className="text-xs font-bold text-green-600 uppercase tracking-wide mb-1">
-              📚 Concepto a reforzar
-            </p>
-            <p className="text-gray-700 text-sm">{feedback.corrected_concept}</p>
-          </div>
-
-          <div className="flex gap-2 pt-1">
-            <button
-              onClick={analyzeError}
-              disabled={loading}
-              className="text-xs px-3 py-1 border border-purple-300 text-purple-700 rounded-lg hover:bg-purple-50"
-            >
-              ↺ Reanálisis
-            </button>
-            <button
-              onClick={generateExercise}
-              disabled={generatingExercise}
-              className="flex items-center gap-1 text-xs px-3 py-1 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
-            >
-              {generatingExercise ? (
-                <><span className="animate-spin">⟳</span> Generando...</>
-              ) : (
-                "✨ Generar ejercicio personalizado"
-              )}
-            </button>
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={analyzeError}
+                disabled={loading}
+                className="inline-flex items-center gap-1 text-xs px-3 py-1.5 border border-purple-300 text-purple-700 bg-white rounded-lg hover:bg-purple-50 font-medium transition-colors"
+              >
+                <RotateCw size={12} /> Reanalizar
+              </button>
+              <button
+                onClick={generateExercise}
+                disabled={generatingExercise}
+                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg hover:from-emerald-600 hover:to-emerald-700 disabled:opacity-60 font-semibold shadow-sm hover:shadow-md transition-all"
+              >
+                {generatingExercise ? (
+                  <>
+                    <div className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    Generando...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={12} /> Generar ejercicio personalizado
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
